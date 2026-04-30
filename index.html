@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>コンディション管理</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+/* =====================
+   リセット・ベース
+   ===================== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #f7f6f3;
+  --surface: #ffffff;
+  --border: #e4e2db;
+  --border-strong: #c8c5bc;
+  --text: #1a1917;
+  --text-muted: #6b6860;
+  --text-hint: #a09d96;
+  --accent: #1a6b4a;
+  --accent-light: #e8f5ef;
+  --accent-mid: #2d9b6e;
+  --danger: #c0392b;
+  --danger-light: #fdf0ef;
+  --warn: #b45309;
+  --warn-light: #fef9ec;
+  --radius: 10px;
+  --radius-sm: 6px;
+}
+body { font-family: 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.6; min-height: 100vh; }
+
+/* =====================
+   ログイン画面
+   ===================== */
+.login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.login-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 2.5rem 2rem; width: 100%; max-width: 380px; }
+.login-logo { text-align: center; margin-bottom: 2rem; }
+.login-logo .icon { font-size: 36px; display: block; margin-bottom: 8px; }
+.login-logo h1 { font-size: 18px; font-weight: 600; color: var(--text); }
+.login-logo p { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+.login-tabs { display: flex; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; margin-bottom: 1.5rem; }
+.login-tab { flex: 1; padding: 8px; text-align: center; font-size: 13px; cursor: pointer; border: none; background: none; color: var(--text-muted); transition: all 0.15s; }
+.login-tab.active { background: var(--accent); color: #fff; font-weight: 600; }
+.form-group { margin-bottom: 1rem; }
+.form-group label { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 5px; letter-spacing: 0.03em; }
+.form-group input { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; color: var(--text); background: var(--surface); outline: none; transition: border-color 0.15s; }
+.form-group input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(26,107,74,0.1); }
+.btn-full { width: 100%; padding: 11px; background: var(--accent); color: #fff; border: none; border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+.btn-full:hover { background: var(--accent-mid); }
+.login-note { font-size: 11px; color: var(--text-hint); text-align: center; margin-top: 1rem; }
+.error-msg { font-size: 12px; color: var(--danger); background: var(--danger-light); padding: 8px 12px; border-radius: var(--radius-sm); margin-bottom: 1rem; display: none; }
+
+/* =====================
+   メインアプリ
+   ===================== */
+.app { display: none; max-width: 900px; margin: 0 auto; padding: 1rem; }
+.topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border); flex-wrap: wrap; gap: 8px; }
+.topbar-left h1 { font-size: 16px; font-weight: 600; }
+.topbar-left .user-badge { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.topbar-left .user-badge span { background: var(--accent-light); color: var(--accent); padding: 2px 8px; border-radius: 20px; font-weight: 600; margin-right: 4px; }
+.btn-logout { padding: 6px 14px; background: none; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font-size: 12px; color: var(--text-muted); cursor: pointer; }
+.btn-logout:hover { background: var(--bg); }
+
+/* =====================
+   タブ
+   ===================== */
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 1.5rem; overflow-x: auto; }
+.tab { padding: 9px 18px; font-size: 13px; font-weight: 500; cursor: pointer; border: none; background: none; color: var(--text-muted); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; transition: all 0.15s; }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.tab:hover:not(.active) { color: var(--text); }
+
+/* =====================
+   入力フォーム
+   ===================== */
+.form-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.5rem; margin-bottom: 1rem; }
+.form-card-title { font-size: 13px; font-weight: 600; color: var(--text-muted); margin-bottom: 1rem; letter-spacing: 0.05em; text-transform: uppercase; font-size: 11px; }
+.input-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.inp-group label { display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px; }
+.inp-group input, .inp-group select { width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; color: var(--text); background: var(--surface); outline: none; }
+.inp-group input:focus, .inp-group select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(26,107,74,0.1); }
+.submit-row { display: flex; align-items: center; gap: 10px; margin-top: 1.25rem; flex-wrap: wrap; }
+.btn-submit { padding: 10px 24px; background: var(--accent); color: #fff; border: none; border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+.btn-submit:hover { background: var(--accent-mid); }
+.btn-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-clear { padding: 10px 16px; background: none; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font-size: 13px; color: var(--text-muted); cursor: pointer; }
+.toast { font-size: 12px; color: var(--accent); background: var(--accent-light); padding: 7px 14px; border-radius: var(--radius-sm); display: none; font-weight: 600; }
+.hint-box { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 1rem 1.25rem; font-size: 12px; color: var(--text-muted); line-height: 1.8; }
+.hint-box strong { color: var(--text); }
+
+/* =====================
+   グラフ
+   ===================== */
+.graph-controls { display: flex; align-items: center; gap: 10px; margin-bottom: 1.25rem; flex-wrap: wrap; justify-content: space-between; }
+.view-toggle { display: flex; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); overflow: hidden; }
+.vbtn { padding: 6px 14px; font-size: 12px; font-weight: 500; border: none; background: none; color: var(--text-muted); cursor: pointer; transition: all 0.15s; }
+.vbtn.active { background: var(--accent); color: #fff; font-weight: 600; }
+.stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-bottom: 1.25rem; }
+.stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; }
+.stat-card .sl { font-size: 10px; color: var(--text-muted); font-weight: 600; letter-spacing: 0.04em; margin-bottom: 4px; }
+.stat-card .sv { font-size: 20px; font-weight: 600; color: var(--text); }
+.stat-card .su { font-size: 10px; color: var(--text-hint); }
+.chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; margin-bottom: 10px; }
+.chart-card .cl { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 10px; }
+.chart-wrap { position: relative; width: 100%; }
+.period-tags { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0; }
+.period-tag { font-size: 12px; padding: 4px 12px; background: #fce4ec; color: #b71c1c; border-radius: 20px; }
+.empty-state { text-align: center; padding: 3rem 1rem; color: var(--text-hint); font-size: 14px; }
+
+/* =====================
+   一覧テーブル
+   ===================== */
+.table-controls { display: flex; gap: 8px; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; }
+.table-controls label { font-size: 12px; color: var(--text-muted); }
+.table-controls select { padding: 6px 10px; font-size: 13px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); }
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th { padding: 10px 12px; text-align: left; font-size: 11px; font-weight: 600; color: var(--text-muted); background: var(--bg); border-bottom: 1px solid var(--border); white-space: nowrap; letter-spacing: 0.04em; }
+td { padding: 9px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: var(--bg); }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+.badge-yes { background: #fce4ec; color: #b71c1c; }
+.badge-no { background: var(--bg); color: var(--text-hint); }
+.del-btn { background: none; border: none; cursor: pointer; color: var(--text-hint); font-size: 15px; padding: 2px 6px; border-radius: 4px; }
+.del-btn:hover { background: var(--danger-light); color: var(--danger); }
+
+/* =====================
+   コーチビュー
+   ===================== */
+.coach-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 1.5rem; }
+.player-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; cursor: pointer; transition: all 0.15s; }
+.player-card:hover { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-light); }
+.player-card.selected { border-color: var(--accent); background: var(--accent-light); }
+.player-card .pname { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+.player-card .pcount { font-size: 12px; color: var(--text-muted); }
+.player-card .plastdate { font-size: 11px; color: var(--text-hint); margin-top: 2px; }
+.loading { text-align: center; padding: 2rem; color: var(--text-muted); font-size: 13px; }
+</style>
+</head>
+<body>
+
+<!-- ログイン画面 -->
+<div class="login-wrap" id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">
+      <span class="icon">🏃</span>
+      <h1>コンディション管理</h1>
+      <p>陸上競技チーム</p>
+    </div>
+    <div class="login-tabs">
+      <button class="login-tab active" onclick="setLoginMode('player')">選手ログイン</button>
+      <button class="login-tab" onclick="setLoginMode('coach')">コーチログイン</button>
+    </div>
+    <div class="error-msg" id="login-error"></div>
+    <div id="player-login-form">
+      <div class="form-group">
+        <label>選手名</label>
+        <input type="text" id="login-name" placeholder="例: 山田 花子" />
+      </div>
+      <button class="btn-full" onclick="loginPlayer()">ログイン</button>
+      <p class="login-note">名前だけでログインできます。<br>初回ログインは自動でアカウント作成されます。</p>
+    </div>
+    <div id="coach-login-form" style="display:none;">
+      <div class="form-group">
+        <label>コーチ用パスワード</label>
+        <input type="password" id="login-pass" placeholder="パスワードを入力" onkeydown="if(event.key==='Enter')loginCoach()" />
+      </div>
+      <button class="btn-full" onclick="loginCoach()">ログイン</button>
+    </div>
+  </div>
+</div>
+
+<!-- メインアプリ -->
+<div class="app" id="main-app">
+  <div class="topbar">
+    <div class="topbar-left">
+      <h1>🏃 コンディション管理</h1>
+      <div class="user-badge"><span id="user-label">-</span><span id="role-label"></span></div>
+    </div>
+    <button class="btn-logout" onclick="logout()">ログアウト</button>
+  </div>
+
+  <!-- 選手タブ -->
+  <div id="player-tabs">
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('input')">データ入力</button>
+      <button class="tab" onclick="switchTab('graph')">グラフ</button>
+      <button class="tab" onclick="switchTab('table')">一覧</button>
+    </div>
+  </div>
+
+  <!-- コーチタブ -->
+  <div id="coach-tabs" style="display:none;">
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('coach-overview')">チーム一覧</button>
+      <button class="tab" onclick="switchTab('coach-graph')">選手グラフ</button>
+    </div>
+  </div>
+
+  <!-- 入力タブ -->
+  <div id="tab-input">
+    <div class="form-card">
+      <div class="form-card-title">本日のコンディション</div>
+      <div class="input-grid">
+        <div class="inp-group">
+          <label>日付</label>
+          <input type="date" id="inp-date" />
+        </div>
+        <div class="inp-group">
+          <label>尿比重</label>
+          <input type="number" id="inp-urine" placeholder="1.010〜1.020" step="0.001" min="1.000" max="1.040" />
+        </div>
+        <div class="inp-group">
+          <label>SpO₂ (%)</label>
+          <input type="number" id="inp-spo2" placeholder="95〜100" min="85" max="100" />
+        </div>
+        <div class="inp-group">
+          <label>脈拍 (bpm)</label>
+          <input type="number" id="inp-pulse" placeholder="40〜100" min="20" max="200" />
+        </div>
+        <div class="inp-group">
+          <label>体重 (kg)</label>
+          <input type="number" id="inp-weight" placeholder="50.0" step="0.1" min="30" max="150" />
+        </div>
+        <div class="inp-group">
+          <label>起床時疲労度 (1〜10)</label>
+          <input type="number" id="inp-fatigue" placeholder="1=良好 10=最悪" min="1" max="10" />
+        </div>
+        <div class="inp-group">
+          <label>生理の有無</label>
+          <select id="inp-period">
+            <option value="">選択</option>
+            <option value="なし">なし</option>
+            <option value="あり">あり</option>
+          </select>
+        </div>
+      </div>
+      <div class="submit-row">
+        <button class="btn-submit" id="btn-save" onclick="saveEntry()">記録を保存</button>
+        <button class="btn-clear" onclick="clearForm()">クリア</button>
+        <span class="toast" id="toast">✓ 保存しました</span>
+        <span class="toast" id="toast-err" style="background:#fdf0ef; color:#c0392b;">保存に失敗しました</span>
+      </div>
+    </div>
+    <div class="hint-box">
+      <strong>尿比重の目安：</strong>1.000〜1.010 = 水分過剰 ／ 1.010〜1.020 = 適切 ／ 1.020〜1.030 = 軽度脱水 ／ 1.030以上 = 脱水注意<br>
+      <strong>疲労度：</strong>1 = 非常に良好 ／ 5 = 普通 ／ 10 = 非常に疲労
+    </div>
+  </div>
+
+  <!-- グラフタブ -->
+  <div id="tab-graph" style="display:none;">
+    <div class="graph-controls">
+      <div style="font-size:13px; color:var(--text-muted);">自分のデータ</div>
+      <div class="view-toggle">
+        <button class="vbtn active" onclick="setView('week',this)">直近4週</button>
+        <button class="vbtn" onclick="setView('month',this)">直近3ヶ月</button>
+        <button class="vbtn" onclick="setView('all',this)">全期間</button>
+      </div>
+    </div>
+    <div id="player-stat-cards" class="stat-cards"></div>
+    <div id="player-charts"></div>
+  </div>
+
+  <!-- 一覧タブ -->
+  <div id="tab-table" style="display:none;">
+    <div class="table-controls">
+      <label>表示件数：</label>
+      <select id="table-limit" onchange="renderTable()">
+        <option value="20">20件</option>
+        <option value="50">50件</option>
+        <option value="999">全件</option>
+      </select>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>日付</th><th>尿比重</th><th>SpO₂</th><th>脈拍</th><th>体重</th><th>疲労度</th><th>生理</th><th></th>
+        </tr></thead>
+        <tbody id="my-table-body"></tbody>
+      </table>
+      <div id="my-table-empty" class="empty-state" style="display:none;">データがありません</div>
+    </div>
+  </div>
+
+  <!-- コーチ：チーム一覧タブ -->
+  <div id="tab-coach-overview" style="display:none;">
+    <div id="loading-players" class="loading">データを読み込み中...</div>
+    <div id="coach-player-grid" class="coach-grid" style="display:none;"></div>
+    <div id="coach-selected-data" style="display:none;">
+      <div style="display:flex; align-items:center; gap:8px; margin-bottom:1rem;">
+        <span id="coach-selected-name" style="font-size:15px; font-weight:600;"></span>
+        <span style="font-size:12px; color:var(--text-muted);">の直近データ</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>日付</th><th>尿比重</th><th>SpO₂</th><th>脈拍</th><th>体重</th><th>疲労度</th><th>生理</th></tr></thead>
+          <tbody id="coach-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- コーチ：選手グラフタブ -->
+  <div id="tab-coach-graph" style="display:none;">
+    <div class="graph-controls">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <label style="font-size:13px; color:var(--text-muted);">選手：</label>
+        <select id="coach-graph-player" onchange="renderCoachCharts()" style="padding:6px 10px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:13px;">
+          <option value="">選択してください</option>
+        </select>
+      </div>
+      <div class="view-toggle">
+        <button class="vbtn active" onclick="setCoachView('week',this)">直近4週</button>
+        <button class="vbtn" onclick="setCoachView('month',this)">直近3ヶ月</button>
+        <button class="vbtn" onclick="setCoachView('all',this)">全期間</button>
+      </div>
+    </div>
+    <div id="coach-stat-cards" class="stat-cards"></div>
+    <div id="coach-charts"></div>
+  </div>
+</div>
+
+<script>
+// =====================
+// 設定 - ここを変更してください
+// =====================
+const GAS_URL = "https://script.google.com/macros/s/AKfycby1zKf_mMaTWriwHcI4FvOVVr2vMlwU5QetP-ceGZp1NaAim1XtJMMKc62B9C4dXyef6A/exec"; // デプロイ後にURLを貼り付ける
+
+// =====================
+// 状態管理
+// =====================
+let currentUser = null;
+let isCoach = false;
+let myData = [];
+let allData = [];
+let currentView = 'week';
+let coachView = 'week';
+let playerCharts = {};
+let coachCharts = {};
+
+// =====================
+// ログイン
+// =====================
+function setLoginMode(mode) {
+  document.querySelectorAll('.login-tab').forEach((t,i) => t.classList.toggle('active', (i===0&&mode==='player')||(i===1&&mode==='coach')));
+  document.getElementById('player-login-form').style.display = mode==='player' ? '' : 'none';
+  document.getElementById('coach-login-form').style.display = mode==='coach' ? '' : 'none';
+}
+
+function loginPlayer() {
+  const name = document.getElementById('login-name').value.trim();
+  if (!name) { showLoginError('選手名を入力してください'); return; }
+  currentUser = name;
+  isCoach = false;
+  startApp();
+}
+
+function loginCoach() {
+  const pass = document.getElementById('login-pass').value;
+  if (!pass) { showLoginError('パスワードを入力してください'); return; }
+  currentUser = pass;
+  isCoach = true;
+  startApp();
+}
+
+function showLoginError(msg) {
+  const el = document.getElementById('login-error');
+  el.textContent = msg; el.style.display = '';
+  setTimeout(() => el.style.display = 'none', 3000);
+}
+
+function logout() {
+  currentUser = null; isCoach = false; myData = []; allData = [];
+  document.getElementById('login-screen').style.display = '';
+  document.getElementById('main-app').style.display = 'none';
+  document.getElementById('login-name').value = '';
+  document.getElementById('login-pass').value = '';
+}
+
+function startApp() {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('main-app').style.display = '';
+  document.getElementById('player-tabs').style.display = isCoach ? 'none' : '';
+  document.getElementById('coach-tabs').style.display = isCoach ? '' : 'none';
+  document.getElementById('user-label').textContent = isCoach ? 'コーチ' : currentUser;
+  document.getElementById('role-label').textContent = isCoach ? '管理者' : '選手';
+  document.getElementById('inp-date').value = new Date().toISOString().split('T')[0];
+
+  if (isCoach) {
+    switchTab('coach-overview');
+    loadAllData();
+  } else {
+    switchTab('input');
+    loadMyData();
+  }
+}
+
+// =====================
+// タブ切り替え
+// =====================
+const allTabs = ['input','graph','table','coach-overview','coach-graph'];
+function switchTab(tab) {
+  allTabs.forEach(t => {
+    const el = document.getElementById('tab-'+t);
+    if (el) el.style.display = t === tab ? '' : 'none';
+  });
+  const tabs = isCoach
+    ? document.querySelectorAll('#coach-tabs .tab')
+    : document.querySelectorAll('#player-tabs .tab');
+  tabs.forEach((el,i) => {
+    const names = isCoach ? ['coach-overview','coach-graph'] : ['input','graph','table'];
+    el.classList.toggle('active', names[i] === tab);
+  });
+  if (tab === 'graph') renderPlayerCharts();
+  if (tab === 'table') renderTable();
+  if (tab === 'coach-overview') renderCoachOverview();
+  if (tab === 'coach-graph') populateCoachPlayerSelect();
+}
+
+// =====================
+// GAS通信
+// =====================
+function gasCall(func, params) {
+  const flat = {};
+  function flatten(obj, prefix) {
+    for (const k in obj) {
+      if (obj[k] !== null && obj[k] !== undefined) {
+        if (typeof obj[k] === 'object' && !Array.isArray(obj[k])) flatten(obj[k], prefix ? prefix+'.'+k : k);
+        else flat[prefix ? prefix+'.'+k : k] = obj[k];
+      }
+    }
+  }
+  flatten(params || {}, '');
+  return new Promise((resolve, reject) => {
+    const cbName = 'cb_' + Date.now();
+    const script = document.createElement('script');
+    const qs = new URLSearchParams({ func, callback: cbName, ...flat }).toString();
+    window[cbName] = (data) => {
+      resolve(data);
+      delete window[cbName];
+      script.remove();
+    };
+    script.onerror = () => { reject(new Error('network error')); delete window[cbName]; script.remove(); };
+    script.src = GAS_URL + '?' + qs;
+    document.head.appendChild(script);
+  });
+}
+
+function isGasConfigured() {
+  return GAS_URL && GAS_URL !== "YOUR_GAS_URL_HERE";
+}
+
+// =====================
+// データ操作
+// =====================
+function loadMyData() {
+  if (!isGasConfigured()) {
+    myData = JSON.parse(localStorage.getItem('demo_data_'+currentUser) || '[]');
+    return Promise.resolve();
+  }
+  return gasCall('getMyData', { name: currentUser })
+    .then(d => { myData = Array.isArray(d) ? d : []; });
+}
+
+function loadAllData() {
+  if (!isGasConfigured()) {
+    // デモ用: ローカルストレージから全データ
+    const keys = Object.keys(localStorage).filter(k => k.startsWith('demo_data_'));
+    allData = keys.flatMap(k => JSON.parse(localStorage.getItem(k) || '[]'));
+    renderCoachOverview();
+    return;
+  }
+  gasCall('getAllData', { password: currentUser })
+    .then(d => {
+      if (d && d.error) { alert(d.error); logout(); return; }
+      allData = Array.isArray(d) ? d : [];
+      renderCoachOverview();
+    });
+}
+
+function saveEntry() {
+  const entry = {
+    date: document.getElementById('inp-date').value,
+    name: currentUser,
+    urine: parseFloat(document.getElementById('inp-urine').value) || null,
+    spo2: parseFloat(document.getElementById('inp-spo2').value) || null,
+    pulse: parseFloat(document.getElementById('inp-pulse').value) || null,
+    weight: parseFloat(document.getElementById('inp-weight').value) || null,
+    fatigue: parseFloat(document.getElementById('inp-fatigue').value) || null,
+    period: document.getElementById('inp-period').value || null
+  };
+  if (!entry.date) { alert('日付は必須です'); return; }
+
+  document.getElementById('btn-save').disabled = true;
+
+  if (!isGasConfigured()) {
+    entry.id = Date.now();
+    myData.push(entry);
+    localStorage.setItem('demo_data_'+currentUser, JSON.stringify(myData));
+    showToast('toast'); clearForm();
+    document.getElementById('btn-save').disabled = false;
+    return;
+  }
+
+  gasCall('saveEntry', { entry })
+    .then(r => {
+      if (r && r.success) {
+        entry.id = r.id;
+        myData.push(entry);
+        showToast('toast'); clearForm();
+      } else { showToast('toast-err'); }
+    })
+    .catch(() => showToast('toast-err'))
+    .finally(() => document.getElementById('btn-save').disabled = false);
+}
+
+function deleteEntry(id) {
+  if (!confirm('このデータを削除しますか？')) return;
+  if (!isGasConfigured()) {
+    myData = myData.filter(d => d.id != id);
+    localStorage.setItem('demo_data_'+currentUser, JSON.stringify(myData));
+    renderTable(); return;
+  }
+  gasCall('deleteEntry', { id, name: currentUser })
+    .then(() => { myData = myData.filter(d => d.id != id); renderTable(); });
+}
+
+function clearForm() {
+  ['inp-urine','inp-spo2','inp-pulse','inp-weight','inp-fatigue'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('inp-period').value = '';
+}
+
+function showToast(id) {
+  const el = document.getElementById(id);
+  el.style.display = 'inline-block';
+  setTimeout(() => el.style.display = 'none', 2500);
+}
+
+// =====================
+// グラフ共通
+// =====================
+const METRICS = [
+  { key:'urine', label:'尿比重', color:'#2563eb', refMin:1.010, refMax:1.020, yMin:1.000, yMax:1.040, toFixed:3 },
+  { key:'spo2',  label:'SpO₂ (%)', color:'#059669', refMin:95, refMax:100, yMin:88, yMax:101, toFixed:0 },
+  { key:'pulse', label:'脈拍 (bpm)', color:'#dc2626', yMin:30, yMax:130, toFixed:0 },
+  { key:'weight',label:'体重 (kg)', color:'#7c3aed', yMin:null, yMax:null, toFixed:1 },
+  { key:'fatigue',label:'起床時疲労度', color:'#d97706', yMin:0, yMax:11, toFixed:0 }
+];
+
+function filterView(entries, view) {
+  const now = new Date();
+  if (view === 'week')  { const d = new Date(now); d.setDate(d.getDate()-28); return entries.filter(e => new Date(e.date)>=d); }
+  if (view === 'month') { const d = new Date(now); d.setDate(d.getDate()-90); return entries.filter(e => new Date(e.date)>=d); }
+  return entries;
+}
+
+function buildCharts(entries, containerId, statCardsId, chartsObj) {
+  const sorted = [...entries].sort((a,b) => a.date.localeCompare(b.date));
+  const cont = document.getElementById(containerId);
+  const cards = document.getElementById(statCardsId);
+  Object.values(chartsObj).forEach(c => c.destroy());
+  for (const k in chartsObj) delete chartsObj[k];
+
+  if (!sorted.length) {
+    cont.innerHTML = '<div class="empty-state">データがありません</div>';
+    if (cards) cards.innerHTML = '';
+    return;
+  }
+
+  const labels = sorted.map(e => { const d=new Date(e.date); return (d.getMonth()+1)+'/'+(d.getDate()); });
+
+  // サマリーカード
+  if (cards) {
+    cards.innerHTML = METRICS.map(m => {
+      const vals = sorted.map(e => e[m.key]).filter(v => v!=null);
+      if (!vals.length) return '';
+      const latest = vals[vals.length-1];
+      return `<div class="stat-card"><div class="sl">${m.label}</div><div class="sv">${Number(latest).toFixed(m.toFixed)}</div></div>`;
+    }).join('');
+  }
+
+  cont.innerHTML = '';
+  METRICS.forEach(m => {
+    const vals = sorted.map(e => e[m.key] != null ? e[m.key] : null);
+    if (vals.every(v=>v===null)) return;
+    const id = statCardsId+'-'+m.key;
+    const card = document.createElement('div'); card.className = 'chart-card';
+    card.innerHTML = `<div class="cl">${m.label}</div><div class="chart-wrap" style="height:170px;"><canvas id="${id}" role="img" aria-label="${m.label}の推移">${m.label}データ</canvas></div>`;
+    cont.appendChild(card);
+
+    const datasets = [{ label:m.label, data:vals, borderColor:m.color, backgroundColor:m.color+'18', pointBackgroundColor:m.color, pointRadius:3, tension:0.3, spanGaps:true }];
+    if (m.refMin!=null) {
+      datasets.push({ label:'下限', data:Array(labels.length).fill(m.refMin), borderColor:'#aaa', borderDash:[4,4], borderWidth:1, pointRadius:0, fill:false });
+      datasets.push({ label:'上限', data:Array(labels.length).fill(m.refMax), borderColor:'#aaa', borderDash:[4,4], borderWidth:1, pointRadius:0, fill:false });
+    }
+    chartsObj[id] = new Chart(document.getElementById(id), {
+      type:'line', data:{labels, datasets},
+      options:{ responsive:true, maintainAspectRatio:false,
+        plugins:{legend:{display:false}},
+        scales:{
+          x:{ticks:{font:{size:10}, autoSkip:true, maxRotation:45}, grid:{color:'rgba(0,0,0,0.05)'}},
+          y:{min:m.yMin, max:m.yMax, ticks:{font:{size:10}}, grid:{color:'rgba(0,0,0,0.05)'}}
+        }
+      }
+    });
+  });
+
+  // 生理記録
+  const periods = sorted.filter(e => e.period==='あり');
+  if (periods.length) {
+    const card = document.createElement('div'); card.className = 'chart-card';
+    card.innerHTML = `<div class="cl">生理記録</div><div class="period-tags">${periods.map(e=>{const d=new Date(e.date);return`<span class="period-tag">${(d.getMonth()+1)}/${d.getDate()}</span>`;}).join('')}</div>`;
+    cont.appendChild(card);
+  }
+}
+
+// =====================
+// 選手グラフ
+// =====================
+function setView(v, btn) {
+  currentView = v;
+  document.querySelectorAll('#tab-graph .vbtn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderPlayerCharts();
+}
+
+function renderPlayerCharts() {
+  const filtered = filterView(myData, currentView);
+  buildCharts(filtered, 'player-charts', 'player-stat-cards', playerCharts);
+}
+
+// =====================
+// 一覧テーブル
+// =====================
+function renderTable() {
+  const limit = parseInt(document.getElementById('table-limit').value);
+  const sorted = [...myData].sort((a,b) => b.date.localeCompare(a.date)).slice(0, limit);
+  const tbody = document.getElementById('my-table-body');
+  const empty = document.getElementById('my-table-empty');
+  if (!sorted.length) { tbody.innerHTML=''; empty.style.display=''; return; }
+  empty.style.display = 'none';
+  tbody.innerHTML = sorted.map(e => `<tr>
+    <td>${e.date}</td>
+    <td>${e.urine!=null?Number(e.urine).toFixed(3):'—'}</td>
+    <td>${e.spo2!=null?e.spo2+'%':'—'}</td>
+    <td>${e.pulse!=null?e.pulse+' bpm':'—'}</td>
+    <td>${e.weight!=null?Number(e.weight).toFixed(1)+' kg':'—'}</td>
+    <td>${e.fatigue!=null?e.fatigue+'/10':'—'}</td>
+    <td>${e.period==='あり'?'<span class="badge badge-yes">あり</span>':e.period==='なし'?'<span class="badge badge-no">なし</span>':'—'}</td>
+    <td><button class="del-btn" onclick="deleteEntry('${e.id}')" title="削除">×</button></td>
+  </tr>`).join('');
+}
+
+// =====================
+// コーチビュー
+// =====================
+function renderCoachOverview() {
+  document.getElementById('loading-players').style.display = 'none';
+  const grid = document.getElementById('coach-player-grid');
+  grid.style.display = '';
+  const players = [...new Set(allData.map(d=>d.name))].sort();
+  if (!players.length) { grid.innerHTML = '<div class="empty-state">データがありません</div>'; return; }
+  grid.innerHTML = players.map(name => {
+    const entries = allData.filter(d=>d.name===name).sort((a,b)=>b.date.localeCompare(a.date));
+    const latest = entries[0];
+    return `<div class="player-card" onclick="selectPlayer('${name}')">
+      <div class="pname">${name}</div>
+      <div class="pcount">記録 ${entries.length}件</div>
+      <div class="plastdate">最終: ${latest ? latest.date : '—'}</div>
+    </div>`;
+  }).join('');
+}
+
+function selectPlayer(name) {
+  document.querySelectorAll('.player-card').forEach(c => c.classList.remove('selected'));
+  event.currentTarget.classList.add('selected');
+  const entries = allData.filter(d=>d.name===name).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,20);
+  document.getElementById('coach-selected-name').textContent = name;
+  document.getElementById('coach-selected-data').style.display = '';
+  document.getElementById('coach-table-body').innerHTML = entries.map(e=>`<tr>
+    <td>${e.date}</td>
+    <td>${e.urine!=null?Number(e.urine).toFixed(3):'—'}</td>
+    <td>${e.spo2!=null?e.spo2+'%':'—'}</td>
+    <td>${e.pulse!=null?e.pulse+' bpm':'—'}</td>
+    <td>${e.weight!=null?Number(e.weight).toFixed(1)+' kg':'—'}</td>
+    <td>${e.fatigue!=null?e.fatigue+'/10':'—'}</td>
+    <td>${e.period==='あり'?'<span class="badge badge-yes">あり</span>':e.period==='なし'?'<span class="badge badge-no">なし</span>':'—'}</td>
+  </tr>`).join('');
+}
+
+function populateCoachPlayerSelect() {
+  const sel = document.getElementById('coach-graph-player');
+  const cur = sel.value;
+  const players = [...new Set(allData.map(d=>d.name))].sort();
+  sel.innerHTML = '<option value="">選択してください</option>' + players.map(p=>`<option value="${p}">${p}</option>`).join('');
+  if (cur && players.includes(cur)) sel.value = cur;
+}
+
+function setCoachView(v, btn) {
+  coachView = v;
+  document.querySelectorAll('#tab-coach-graph .vbtn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderCoachCharts();
+}
+
+function renderCoachCharts() {
+  const name = document.getElementById('coach-graph-player').value;
+  if (!name) { document.getElementById('coach-charts').innerHTML='<div class="empty-state">選手を選択してください</div>'; document.getElementById('coach-stat-cards').innerHTML=''; return; }
+  const entries = filterView(allData.filter(d=>d.name===name), coachView);
+  buildCharts(entries, 'coach-charts', 'coach-stat-cards', coachCharts);
+}
+</script>
+</body>
+</html>
